@@ -30,6 +30,7 @@ import {
   FileText,
   ExternalLink,
 } from "lucide-react";
+import { CocGeneratorModal } from "@/components/coc-generator-modal";
 
 export const Route = createFileRoute("/_authenticated/activities")({
   head: () => ({ meta: [{ title: "Activities — TAAS 2025" }] }),
@@ -99,6 +100,8 @@ function ActivitiesPage() {
   const [sorting, setSorting] = useState<SortingState>([{ id: "entry_no", desc: false }]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [cocModalOpen, setCocModalOpen] = useState(false);
+  const [cocActivity, setCocActivity] = useState<Activity | null>(null);
 
   useEffect(() => {
     if (searchParams && typeof searchParams === "object" && "id" in searchParams) {
@@ -359,8 +362,17 @@ function ActivitiesPage() {
             {rows.length}
           </span>
           <button
+            onClick={() => {
+              setCocActivity(null);
+              setCocModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-md border border-input bg-card px-3 py-2 text-xs font-semibold hover:bg-muted cursor-pointer"
+          >
+            <FileText className="h-4 w-4 text-primary" /> Generate COC
+          </button>
+          <button
             onClick={() => setCreating(true)}
-            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90"
+            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90 cursor-pointer"
           >
             <Plus className="h-4 w-4" /> New activity
           </button>
@@ -507,6 +519,10 @@ function ActivitiesPage() {
           onSave={(values) =>
             updateMutation.mutateAsync({ id: selected.id, values }).then(() => handleClose())
           }
+          onGenerateCOC={(a) => {
+            setCocActivity(a);
+            setCocModalOpen(true);
+          }}
           saving={updateMutation.isPending}
         />
       )}
@@ -520,6 +536,12 @@ function ActivitiesPage() {
           saving={createMutation.isPending}
         />
       )}
+
+      <CocGeneratorModal
+        open={cocModalOpen}
+        onOpenChange={setCocModalOpen}
+        activity={cocActivity}
+      />
     </div>
   );
 }
@@ -540,12 +562,14 @@ function ActivityDetailModal({
   onClose,
   onToggleSubmitted,
   onSave,
+  onGenerateCOC,
   saving,
 }: {
   activity: Activity;
   onClose: () => void;
   onToggleSubmitted: (a: Activity) => void;
   onSave: (values: ActivityFormValues) => Promise<void>;
+  onGenerateCOC: (a: Activity) => void;
   saving: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
@@ -838,19 +862,25 @@ function ActivityDetailModal({
             <>
               <button
                 onClick={onClose}
-                className="rounded-md border border-input px-3 py-1.5 text-sm font-medium hover:bg-muted"
+                className="rounded-md border border-input px-3 py-1.5 text-sm font-medium hover:bg-muted cursor-pointer"
               >
                 Close
               </button>
               <button
+                onClick={() => onGenerateCOC(activity)}
+                className="inline-flex items-center gap-1.5 rounded-md border border-input px-3 py-1.5 text-sm font-medium hover:bg-muted cursor-pointer"
+              >
+                <FileText className="h-3.5 w-3.5 text-primary" /> Generate COC
+              </button>
+              <button
                 onClick={() => setEditing(true)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-input px-3 py-1.5 text-sm font-medium hover:bg-muted"
+                className="inline-flex items-center gap-1.5 rounded-md border border-input px-3 py-1.5 text-sm font-medium hover:bg-muted cursor-pointer"
               >
                 <Pencil className="h-3.5 w-3.5" /> Edit
               </button>
               <button
                 onClick={() => setConfirming(true)}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium ${
+                className={`rounded-md px-3 py-1.5 text-sm font-medium cursor-pointer ${
                   submitted
                     ? "border border-input hover:bg-muted"
                     : "bg-primary text-primary-foreground hover:opacity-90"

@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Send,
   CheckSquare,
+  Search,
 } from "lucide-react";
 import { fmtDate, fmtDateTime, daysBetween } from "@/lib/format";
 import { BulkEmailModal, PendingFaculty } from "@/components/bulk-email-modal";
@@ -120,6 +121,7 @@ function RemindersPage() {
     return Array.from(map.entries()).sort((a, b) => b[1].length - a[1].length);
   }, [pending]);
 
+  const [search, setSearch] = useState("");
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
   const [modalPreselected, setModalPreselected] = useState<string[]>([]);
   const [selectedProfessor, setSelectedProfessor] = useState<{
@@ -150,14 +152,23 @@ function RemindersPage() {
     });
   }, [grouped, contacts]);
 
+  const filteredGrouped = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return grouped;
+    return grouped.filter(([name]) => {
+      const email = contacts?.get(name) ?? "";
+      return name.toLowerCase().includes(q) || email.toLowerCase().includes(q);
+    });
+  }, [grouped, search, contacts]);
+
   const PAGE_SIZE = 10;
-  const pageCount = Math.max(1, Math.ceil(grouped.length / PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(filteredGrouped.length / PAGE_SIZE));
   const [pageIndex, setPageIndex] = useState(0);
   const [pageInput, setPageInput] = useState("1");
 
   useEffect(() => {
     setPageIndex(0);
-  }, [grouped.length]);
+  }, [filteredGrouped.length]);
 
   useEffect(() => {
     setPageInput(String(pageIndex + 1));
@@ -165,8 +176,8 @@ function RemindersPage() {
 
   const paginated = useMemo(() => {
     const start = pageIndex * PAGE_SIZE;
-    return grouped.slice(start, start + PAGE_SIZE);
-  }, [grouped, pageIndex]);
+    return filteredGrouped.slice(start, start + PAGE_SIZE);
+  }, [filteredGrouped, pageIndex]);
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-6 py-8">
@@ -192,10 +203,27 @@ function RemindersPage() {
 
       <div className="grid gap-6 xl:grid-cols-[1.7fr_1fr] lg:grid-cols-1 grid-cols-1">
         <div className="space-y-3 min-w-0">
+          {grouped.length > 0 && (
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search faculty name or email..."
+                className="w-full rounded-md border border-input bg-card pl-9 pr-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+          )}
+
           {isLoading && <p className="text-sm text-muted-foreground">Loading pending PARs…</p>}
           {!isLoading && grouped.length === 0 && (
             <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
               No pending PARs. Everything is up to date. 🎉
+            </div>
+          )}
+          {!isLoading && grouped.length > 0 && filteredGrouped.length === 0 && (
+            <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+              No faculty found matching "{search}".
             </div>
           )}
           {paginated.map(([name, items]) => {
@@ -308,10 +336,10 @@ function RemindersPage() {
             );
           })}
 
-          {grouped.length > 0 && (
+          {filteredGrouped.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-xs">
               <span className="text-muted-foreground">
-                Page {pageIndex + 1} of {pageCount} ({grouped.length} faculty)
+                Page {pageIndex + 1} of {pageCount} ({search ? `${filteredGrouped.length} of ` : ""}{grouped.length} faculty)
               </span>
 
               <div className="flex items-center gap-2">
