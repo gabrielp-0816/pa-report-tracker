@@ -77,8 +77,11 @@ function parseDateStr(str: string | null | undefined): string | null {
 }
 
 function parseDateTimeStr(str: string | null | undefined): string | null {
-  if (!str || str === "---" || str === "-") return null;
+  if (!str || str === "---" || str === "-" || str === "----") return null;
   const cleaned = str.trim();
+  if (!cleaned || cleaned === "---" || cleaned === "-" || cleaned === "----") return null;
+
+  // 1. Match full date & time with optional AM/PM
   const m = cleaned.match(
     /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?$/i
   );
@@ -97,38 +100,56 @@ function parseDateTimeStr(str: string | null | undefined): string | null {
       month = n1;
       day = n2;
     }
-    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-    if (year.length === 2) year = "20" + year;
-    const mStr = String(month).padStart(2, "0");
-    const dStr = String(day).padStart(2, "0");
-    let hours = parseInt(hoursStr, 10);
-    const minutes = minutesStr.padStart(2, "0");
-    const seconds = (secondsStr || "00").padStart(2, "0");
-    if (ampm) {
-      ampm = ampm.toUpperCase();
-      if (ampm === "PM" && hours < 12) hours += 12;
-      if (ampm === "AM" && hours === 12) hours = 0;
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      if (year.length === 2) year = "20" + year;
+      const mStr = String(month).padStart(2, "0");
+      const dStr = String(day).padStart(2, "0");
+      let hours = parseInt(hoursStr, 10);
+      const minutes = minutesStr.padStart(2, "0");
+      const seconds = (secondsStr || "00").padStart(2, "0");
+      if (ampm) {
+        ampm = ampm.toUpperCase();
+        if (ampm === "PM" && hours < 12) hours += 12;
+        if (ampm === "AM" && hours === 12) hours = 0;
+      }
+      const hoursFormatted = String(hours).padStart(2, "0");
+      return `${year}-${mStr}-${dStr}T${hoursFormatted}:${minutes}:${seconds}+08:00`;
     }
-    const hoursFormatted = String(hours).padStart(2, "0");
-    return `${year}-${mStr}-${dStr}T${hoursFormatted}:${minutes}:${seconds}+08:00`;
   }
 
-  const m2 = cleaned.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4}),?\s+(\d{1,2}):(\d{2})$/);
-  if (m2) {
-    let [, p1, p2, year, hoursStr, minutesStr] = m2;
-    let month = parseInt(p1, 10);
-    let day = parseInt(p2, 10);
-    if (year.length === 2) year = "20" + year;
-    const mStr = String(month).padStart(2, "0");
-    const dStr = String(day).padStart(2, "0");
-    const hStr = String(parseInt(hoursStr, 10)).padStart(2, "0");
-    return `${year}-${mStr}-${dStr}T${hStr}:${minutesStr}:00+08:00`;
+  // 2. Match date-only string e.g. "8/15/2025" or "08-15-25"
+  const mDate = cleaned.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  if (mDate) {
+    let [, p1, p2, year] = mDate;
+    let month: number, day: number;
+    let n1 = parseInt(p1, 10);
+    let n2 = parseInt(p2, 10);
+    if (n1 > 12) {
+      day = n1;
+      month = n2;
+    } else if (n2 > 12) {
+      month = n1;
+      day = n2;
+    } else {
+      month = n1;
+      day = n2;
+    }
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      if (year.length === 2) year = "20" + year;
+      const mStr = String(month).padStart(2, "0");
+      const dStr = String(day).padStart(2, "0");
+      return `${year}-${mStr}-${dStr}T12:00:00+08:00`;
+    }
   }
 
-  if (!isNaN(Date.parse(cleaned))) {
-    return new Date(cleaned).toISOString();
+  // 3. Try standard Date parsing
+  const d = new Date(cleaned);
+  if (!isNaN(d.getTime())) {
+    return d.toISOString();
   }
-  return null;
+
+  // 4. Guarantee non-null timestamp for any non-empty input
+  return new Date().toISOString();
 }
 
 export async function syncGoogleSheetsToSupabase(csvUrl: string = DEFAULT_SHEET_CSV_URL) {
