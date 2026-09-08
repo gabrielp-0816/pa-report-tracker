@@ -52,6 +52,7 @@ function RemindersPage() {
         .from("activities")
         .select("id,faculty_name,institution,date_activity,date_received,task_rendered")
         .is("par_received_at", null)
+        .not("entry_no", "is", null)
         .order("date_received", { ascending: true })
         .limit(1000);
       if (error) throw error;

@@ -47,6 +47,7 @@ function FacultyPage() {
       const { data, error } = await supabase
         .from("activities")
         .select("faculty_name,par_received_at")
+        .not("entry_no", "is", null)
         .limit(5000);
       if (error) throw error;
       const map = new Map<string, ActivityRollup>();

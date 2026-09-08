@@ -1,8 +1,10 @@
 import { useState, useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { ClipboardCheck, ClipboardList, Clock, TrendingUp, ArrowRight, Mail } from "lucide-react";
+import { ClipboardCheck, ClipboardList, Clock, TrendingUp, ArrowRight, Mail, RefreshCw, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { syncGoogleSheetsToSupabase } from "@/lib/google-sheets-sync";
 import {
   BarChart,
   Bar,
@@ -36,7 +38,20 @@ type Activity = {
 };
 
 function Dashboard() {
+  const qc = useQueryClient();
   const [breakdownModalOpen, setBreakdownModalOpen] = useState(false);
+
+  const syncSheetsMutation = useMutation({
+    mutationFn: async () => {
+      return await syncGoogleSheetsToSupabase();
+    },
+    onSuccess: (res) => {
+      toast.success(`Synced ${res.count} activities from Google Sheets!`);
+      qc.invalidateQueries({ queryKey: ["activities-all"] });
+      qc.invalidateQueries({ queryKey: ["activities-list"] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Sync failed"),
+  });
 
   const { data, isLoading } = useQuery({
     queryKey: ["activities-all"],
@@ -44,7 +59,8 @@ function Dashboard() {
       const { data, error } = await supabase
         .from("activities")
         .select("id,faculty_name,institution,date_received,par_received_at,position,task_rendered")
-        .order("date_received", { ascending: false })
+        .not("entry_no", "is", null)
+        .order("entry_no", { ascending: true })
         .limit(10000);
       if (error) throw error;
       return data as Activity[];
@@ -108,11 +124,26 @@ function Dashboard() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-6 py-8">
-      <div>
-        <h1 className="font-display text-3xl font-semibold">Dashboard</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Overview of Post-Activity Report submissions across your institution.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-3xl font-semibold">Dashboard</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Overview of Post-Activity Report submissions across your institution.
+          </p>
+        </div>
+        <button
+          disabled={syncSheetsMutation.isPending}
+          onClick={() => syncSheetsMutation.mutate()}
+          className="inline-flex items-center gap-1.5 rounded-md border border-input bg-card px-3.5 py-2 text-xs font-semibold hover:bg-muted cursor-pointer disabled:opacity-50"
+          title="Fetch and sync latest data from live Google Sheets"
+        >
+          {syncSheetsMutation.isPending ? (
+            <Loader2 className="h-4 w-4 animate-spin text-primary" />
+          ) : (
+            <RefreshCw className="h-4 w-4 text-emerald-600" />
+          )}
+          {syncSheetsMutation.isPending ? "Syncing..." : "Sync Google Sheets"}
+        </button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

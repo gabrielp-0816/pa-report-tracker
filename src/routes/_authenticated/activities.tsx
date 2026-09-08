@@ -29,8 +29,10 @@ import {
   Loader2,
   FileText,
   ExternalLink,
+  RefreshCw,
 } from "lucide-react";
 import { CocGeneratorModal } from "@/components/coc-generator-modal";
+import { syncGoogleSheetsToSupabase } from "@/lib/google-sheets-sync";
 
 export const Route = createFileRoute("/_authenticated/activities")({
   head: () => ({ meta: [{ title: "Activities — TAAS 2025" }] }),
@@ -123,6 +125,7 @@ function ActivitiesPage() {
       const { data, error } = await supabase
         .from("activities")
         .select("*")
+        .not("entry_no", "is", null)
         .order("entry_no", { ascending: true, nullsFirst: false })
         .limit(5000);
       if (error) throw error;
@@ -171,6 +174,18 @@ function ActivitiesPage() {
       setCreating(false);
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Create failed"),
+  });
+
+  const syncSheetsMutation = useMutation({
+    mutationFn: async () => {
+      return await syncGoogleSheetsToSupabase();
+    },
+    onSuccess: (res) => {
+      toast.success(`Synced ${res.count} activities from Google Sheets!`);
+      qc.invalidateQueries({ queryKey: ["activities-list"] });
+      qc.invalidateQueries({ queryKey: ["activities-all"] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Sync failed"),
   });
 
   const rows = data ?? [];
@@ -361,6 +376,19 @@ function ActivitiesPage() {
             Showing <span className="font-semibold text-foreground">{filtered.length}</span> of{" "}
             {rows.length}
           </span>
+          <button
+            disabled={syncSheetsMutation.isPending}
+            onClick={() => syncSheetsMutation.mutate()}
+            className="inline-flex items-center gap-1.5 rounded-md border border-input bg-card px-3 py-2 text-xs font-semibold hover:bg-muted cursor-pointer disabled:opacity-50"
+            title="Fetch and sync latest data from live Google Sheets"
+          >
+            {syncSheetsMutation.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+            ) : (
+              <RefreshCw className="h-4 w-4 text-emerald-600" />
+            )}
+            {syncSheetsMutation.isPending ? "Syncing..." : "Sync Google Sheets"}
+          </button>
           <button
             onClick={() => {
               setCocActivity(null);
