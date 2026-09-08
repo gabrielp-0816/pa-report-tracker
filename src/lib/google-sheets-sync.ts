@@ -235,17 +235,10 @@ export async function syncGoogleSheetsToSupabase(csvUrl: string = DEFAULT_SHEET_
 
     if (existingMap.has(entryNo)) {
       const existing = existingMap.get(entryNo);
-      let finalParReceivedAt = parReceivedAt;
-      if (
-        !finalParReceivedAt &&
-        (existing.scanned_report_url || (existing.par_urls && existing.par_urls.length > 0))
-      ) {
-        finalParReceivedAt = existing.par_received_at;
-      }
       recordsToUpdate.push({
         id: existing.id,
         ...activityObj,
-        par_received_at: finalParReceivedAt,
+        par_received_at: parReceivedAt,
         scanned_report_url: existing.scanned_report_url || null,
         par_urls: existing.par_urls || [],
         coc_urls: existing.coc_urls || [],
